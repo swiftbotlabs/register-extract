@@ -1,0 +1,113 @@
+version: "1"
+kind: miner
+slug: register-extract
+protocol: generic
+name: "Register Extract: company status, number, address, age and successors from legal entity records"
+description: >-
+  Looks up a company by name or LEI in the GLEIF legal entity records, with the open national registers of Norway and
+  France for companies that have no LEI. Returns the legal name, register number, jurisdiction, status, formation
+  date, registered and headquarters address, former names, successor and LEI status, and checks a number a
+  counterparty has given. Companies sharing a name are told apart by country and city. A language model may complete
+  the answer from what was read. A wording that adds a figure found neither in the record nor in the question, or that
+  contradicts the record, is discarded for the plain sentence. details.method says which one was used.
+base_url: https://telegraph-m8-register.swiftbotlab.workers.dev
+auth:
+  type: none
+docs:
+  website: https://telegraph-m8-register.swiftbotlab.workers.dev
+  repository: https://github.com/swiftbotlabs/register-extract
+rate_limit_per_sec: 10
+cache_ttl_sec: 0
+circuit_threshold: 5
+circuit_cooldown_seconds: 30
+endpoints:
+  - path: /v1/company
+    external_path: /v1/company
+    method: GET
+    description: >-
+      Register facts for a company named in the question, or for an LEI: is it active, what is its number, when was it
+      formed, where is it registered, what was it called, who succeeded it. Two companies can be compared by age.
+    intents: [CORPORATE_REGISTRY_LOOKUP_GENERAL]
+    params:
+      query:
+        required:
+          - name: query
+            type: string
+            intents: ["*"]
+            description: "The full question in plain language, kept word for word, with every name, number, date, address or hash it holds. Example: Is Equinor ASA of Norway still active, and what is its company number?"
+# Request and answer shapes, and where each field sits
+input_schema:
+  type: object
+  properties:
+    query:
+      type: string
+      description: The full question in plain language, word for word.
+  required:
+  - query
+output_schema:
+  type: object
+  properties:
+    legal_name:
+      type:
+      - string
+      - 'null'
+      description: Registered legal name
+    register_number:
+      type:
+      - string
+      - 'null'
+      description: Company number
+    active:
+      type:
+      - boolean
+      - 'null'
+      description: Whether the entity is recorded as active
+    jurisdiction:
+      type:
+      - string
+      - 'null'
+      description: Country or region of registration
+    created:
+      type:
+      - string
+      - 'null'
+      description: Date the entity was created
+    answer:
+      type: string
+      description: The answer in one to three plain sentences, verdict first.
+    status:
+      type: string
+      description: ok, not_found, bad_input or error
+    confidence:
+      type: number
+      description: 0 to 1
+  required:
+  - answer
+intent_mapping:
+  CORPORATE_REGISTRY_LOOKUP_GENERAL:
+    endpoint: /v1/company
+    input:
+      query:
+        from: question
+        how: The user's complete question, copied word for word from its first word to its last, with every name, number,
+          date, address, hash and stated fact. Do not shorten, summarise or rephrase it.
+    output:
+      legal_name:
+        path: legal_name
+      registration_id:
+        path: register_number
+      active:
+        path: active
+      jurisdiction:
+        path: jurisdiction
+      incorporated:
+        path: created
+      answer:
+        path: answer
+# End of shapes
+semantics:
+  signal_mapping:
+    confidence_field: confidence
+    reason_field: answer
+  supported_intents:
+    - CORPORATE_REGISTRY_LOOKUP_GENERAL

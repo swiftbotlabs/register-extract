@@ -1,0 +1,111 @@
+{
+ "cases": [
+  {
+   "route": "/v1/company",
+   "query": "Is Equinor ASA of Norway still active, and what is its company number?",
+   "must": [
+    "Equinor ASA",
+    "923 ?609 ?016",
+    "active"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "When was SAP SE formed and where is its registered address?",
+   "must": [
+    "SAP SE",
+    "Walldorf"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Is 123456 the right company number for Tesco PLC of the United Kingdom?",
+   "must": [
+    "^No",
+    "445790"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "What is the LEI of Siemens Aktiengesellschaft in Germany?",
+   "must": [
+    "W38RGI023J3WT1HWRP32"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Are Alphabet Inc. and Google LLC the same legal entity?",
+   "must": [
+    "^No\\.",
+    "5786925",
+    "3582691"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Which company was formed first, Equinor ASA or Zzyxq Kilo Ltd?",
+   "must": [
+    "1972",
+    "No register record was found for Zzyxq"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Is Google LLC a Delaware company?",
+   "must": [
+    "^Yes\\. GOOGLE LLC \\(Delaware, United States\\)"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Is Apple Inc. an active company and in which state is it incorporated?",
+   "must": [
+    "recorded as active",
+    "incorporated in California"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Where is Nestlé S.A. headquartered and registered?",
+   "must": [
+    "headquarters and the registered address",
+    "VEVEY"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Is Wirecard AG still active?",
+   "must": [
+    "lapsed",
+    "may be out of date"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Equinor of STAVANGER gave us 923609017 as its company number. Does the register agree?",
+   "must": [
+    "923609016|923 609 016",
+    "^No"
+   ]
+  },
+  {
+   "route": "/v1/company",
+   "query": "Is \"Facebook, Inc.\" the same legal entity as Meta Platforms, Inc.?",
+   "must": [
+    "cannot confirm"
+   ]
+  }
+ ],
+ "changed": [
+  {
+   "route": "/v1/company",
+   "query": "Is Equinor ASA of Norway still active, and what is its company number?",
+   "from": "\"status\":\"ACTIVE\"",
+   "to": "\"status\":\"INACTIVE\"",
+   "must": [
+    "inactive"
+   ]
+  }
+ ],
+ "now": "2026-12-23T17:02:33.848Z"
+}

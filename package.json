@@ -1,0 +1,1 @@
+{"type": "module", "private": true, "name": "register-extract", "scripts": {"test": "node --test test/*.test.mjs"}}
