@@ -49,7 +49,7 @@ export function numbersOk(answer, ...sources) {
   });
 }
 const OWN = `Write for a reader who wants the verdict first. One to three short sentences, under 70 words. The question brings its own facts: decide from them and from the rules above, and commit to a clear answer.
-Show the one step of arithmetic or logic that decides it. Do not claim to have looked anything up, and do not say that a record is missing. If the facts truly cannot settle it, name the one fact that would.`;
+Show the one step of arithmetic or logic that decides it. Do not claim to have looked anything up, and do not say that a record is missing. If the facts truly cannot settle it, name the one fact that would. Never state a published figure, price or date from memory: when the question asks for one it does not give, say that it was not looked up.`;
 const RULES = `Write for a reader who wants the verdict first. One or two short sentences, under 80 words. Answer exactly what was asked and nothing else:
 no source names, no reading time, no advice, no caveats the question did not ask for. Use only the record below and the facts in the question. Never invent a figure, name, hash or date;
 if the record does not hold what was asked, say so plainly.
@@ -85,6 +85,13 @@ const ASKS = /^\W*(?:please |can you |could you )?(?:(?:tell me )?what(?:['’]s
 const FIELD = "(?:DNS|e-?mail|(?:e-?mail )?security|cyber ?security|DeFi|crypto(?:currency|currencies)?|finance|air quality(?: monitoring| reports?)?|weather(?: alerts?| forecasts?)?|mining|bitcoin(?: mining)?|ethereum|blockchains?|science|research|(?:academic |scientific )?publishing|compliance|sanctions(?: screening)?|networking|domains?|companies|banking|staking|vulnerability management|people)";
 export const asksMeaning = (q) => ASKS.test(q) && q.length < 200 && !/\b(now|today|current(?:ly)?|latest|yesterday|tomorrow|right now|this (?:week|month|year)|20\d\d)\b|0x[0-9a-f]{6}|\bCVE-\d/i.test(q);
 // nothing to look up and a question about how something works: a model may answer it, but never a question that names a place, a company or a coin
+// The model reasons over the facts in the question. With fewer than two figures given there is nothing to work a new figure out from, so one that stands
+// neither in the question nor in the service's own rules comes from the model's memory and is not passed on. Names such as ERC-20 or HTTP 200 are no figures.
+const numbersIn = (s) => (String(s).replace(/[\u2010-\u2015]/g, "-").replace(/\b(?:HTTP|TCP|UDP|port|article|section|step|RFC)\s*\d+|\b[A-Za-z]{2,}-?\d+\b/gi, " ").match(/\d[\d,]*(?:\.\d+)?/g) || []).map((x) => Number(x.replace(/,/g, "")));
+export function fromMemory(a, question, system) {
+  if (general(question)) return null; const given = numbersIn(question.replace(/\b(?:19|20)\d\d-\d\d(?:-\d\d)?\b|\b(?:19|20)\d\d\b/g, " ")); if (given.length > 1) return null;
+  const known = new Set([...(String(question).match(/\d[\d,]*(?:\.\d+)?/g) || []).map((x) => Number(x.replace(/,/g, ""))), ...numbersIn(system), 0, 1, 2, 3, 100]), odd = numbersIn(a).find((n) => !known.has(n)); return odd === undefined ? null : `${odd} stands neither in the question nor in the rules`;
+}
 export const general = (q) => asksMeaning(q) && /\b(difference|meaning|means?|explain|define|works?|calculated|computed|measured|harmful|dangerous|why)\b/i.test(q) && !/[\w-]+\.[a-z]{2,}\b/.test(q) && !(q.replace(/^\W*\w+/, "").match(/\b\p{Lu}\p{Ll}{2,}/gu) || []).length;
 export function meaning(q, terms) {
   if (!terms) return null; q = q.replace(/^\W*how (?:does|do|is|are) (.{2,40}?) (?:differ(?:ent)?|different) from (.{2,40}?)\W*$/i, "difference between $1 and $2").replace(/\bexplain what (.{2,50}?) (?:is|are|means?)\b/i, "explain $1").replace(/^\W*what (triggers|counts as) /i, "what is ").replace(/,? and (?:why|how|what)\b.*$/i, ""); if (!asksMeaning(q)) return null; const s = q.replace(ASKS, " ").replace(/["“”'’?!.]+(?=\s|$)|["“‘]/g, " ").replace(/\b(?:[Tt]he|an|a|exactly|actually|simply|in simple terms|and why)\b/g, " ").replace(/\b(?:difference between|meaning of|stand for)\b/gi, " ").replace(/\s+/g, " ").trim();
@@ -102,7 +109,7 @@ export function makeWorker(cfg) {
     if (env?.AI && question && !r.final && (r.status === "ok" || own)) {
       const m = await askModel(env.AI, `${route.system}\n${own ? OWN : r.weigh ? WEIGH : RULES}`, `Now: ${new Date().toISOString().slice(0, 16)}Z\n${r.record ? `Record read by this service just now:\n${cut(r.record, r.weigh ? 6000 : 4000)}\n\nDraft answer: ${r.answer}\n\n` : ""}Question:\n${question.slice(0, 2000)}\n\nReply with one JSON object only${own || r.weigh ? ': {"answer": "..."}' : ""}.`, own || r.weigh ? "medium" : "low");
       const j = m && lastJson(m.text), a0 = j && (j.keep === true && !own ? r.answer : String(j.answer || "").replace(/^(verdict|answer)\s*[:–-]\s*/i, "").trim()), a = r.weigh ? a0 : a0 && !own && a0.length < 25 && side(a0) && !side(r.answer) ? `${side(a0) > 0 ? "Yes" : "No"}. ${r.answer}` : a0 && !own && a0.length < 25 && side(a0) === side(r.answer) ? r.answer : a0; // a bare yes or no gets the record's sentence behind it
-      const bad = a && !own ? flaw(a, r, question) : null;
+      const bad = a ? (own ? fromMemory(a, question, route.system) : flaw(a, r, question)) : null;
       if (a && !bad) { out.answer = own && /^\W*(not )?confirmed\b/i.test(a) ? `On the facts given, nothing looked up: ${a}` : a; out.status = "ok"; out.confidence = own ? 0.75 : 0.9; Object.assign(out.details, { method: own ? "reasoning over the question's own data" : a === r.answer ? "record" : r.weigh ? "record weighed with the question's facts by a model" : "record, worded by a model", model: m.model, record_answer: r.answer }); }
       else if (a) { out.details.note = `a model's wording was discarded because ${bad}`; console.log(JSON.stringify({ discarded: a, bad })); }
     }
