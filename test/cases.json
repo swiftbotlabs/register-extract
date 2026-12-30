@@ -76,8 +76,9 @@
    "route": "/v1/company",
    "query": "Is Wirecard AG still active?",
    "must": [
+    "^Not confirmed",
     "lapsed",
-    "may be out of date"
+    "does not show its status today"
    ]
   },
   {
